@@ -6,35 +6,22 @@ import sqlite3
 # -------------------------- Table Creation Functions ------------------------------------
 
 def create_new_vendor_table():
-    """ Tests if vendor and related alias tables already exist in the database and, if not, creates the tables """
-
     con = sqlite3.connect('Database/personal_finance_db.db')
     cursor = con.cursor()
-
-    # Query the master table to check if the vendor table as already been created
-    res = cursor.execute("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'Vendors';")
-    master_table = res.fetchone()
-
-    # check each returned table to see if Vendors is already included
-    if master_table is not None and 'Vendors' in master_table:
-        con.close()
-        return 
+    
     # if the table isn't already in the DB, create it
-    cursor.execute("""CREATE TABLE Vendors 
-                (vendor_id INTEGER PRIMARY KEY,
+    # PRobably should auto_increment these primary keys
+    cursor.execute("""
+                CREATE TABLE IF NOT EXISTS Vendors 
+                (vendor_id INTEGER PRIMARY KEY AUTOINCREMENT,
                  vendor_name TEXT,
                  type TEXT,
                  UNIQUE(vendor_name));""") 
+
     
-    # Query the master table to check if the Vendor_Aliases table as already been created
-    res = cursor.execute("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'Vendor_Alias';")
-    master_table = res.fetchone()
-    # check each returned table to see if Vendor_Alias is already included
-    if master_table is not None and 'Vendor_Alias' in master_table:
-        con.close()
-        return 
-    cursor.execute("""CREATE TABLE Vendor_Alias 
-                (alias_id INTEGER PRIMARY KEY,
+    cursor.execute("""
+                CREATE TABLE IF NOT EXISTS Vendor_Alias 
+                (alias_id INTEGER PRIMARY KEY AUTOINCREMENT,
                  vendor_alias TEXT,
                  vendor_id INTEGER,
                  FOREIGN KEY (vendor_id) REFERENCES Vendors(vendor_id),
@@ -46,31 +33,21 @@ def create_new_vendor_table():
 
     # TODO: Will need ability to add in card name and tie to user - will do
 def create_new_transaction_table():
-    """ Tests if transaction table already exists in the database and, if not, creates the table """
-
     # Change to absolute path instead of relative path
     con = sqlite3.connect('Database/personal_finance_db.db')
     cursor = con.cursor()
 
-
-    # Query the master table to check if the transaction table as already been created
-    res = cursor.execute("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'Transactions';")
-    master_table = res.fetchone()
-
-    # Check each returned table to see if Transactions is already included
-    if master_table is not None and 'Transactions' in master_table:
-        con.close()
-        return 
     # if the table isn't already in the DB, create it
-    cursor.execute("""CREATE TABLE Transactions 
+    cursor.execute("""CREATE TABLE IF NOT EXISTS Transactions 
                 (id INTEGER PRIMARY KEY, 
-                    card_issuer TEXT,
+                    cardIssuer TEXT,
+                    cardNumber TEXT,
                     transaction_date TEXT,
                     description TEXT, 
                     amount REAL,
                     count INTEGER DEFAULT 0,
-                    vendor_id INTEGER,
-                    FOREIGN KEY (vendor_id) REFERENCES Vendors(vendor_id),
+                    vendorID INTEGER,
+                    FOREIGN KEY (vendorID) REFERENCES Vendors(vendorID),
                     UNIQUE(transaction_date, description, amount, count));""") 
     con.close()
     
@@ -83,7 +60,8 @@ def get_vendors():
     con = sqlite3.connect('Database/personal_finance_db.db')
     cursor = con.cursor()
 
-    # Query the master table to check if the vendor table as already been created
+    # Query the master table to check if the vendor table as already been created - may be able to 
+    # test this directly via SQL
     res = cursor.execute("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'Vendors';")
     master_table = res.fetchone()
 
@@ -160,26 +138,42 @@ def get_vendor(vendor_name):
     return "Vendor table does not exist"
 
 
-def get_transactions():
-    # extract all vendors from DB
+# def get_transactions():
+#     # extract all vendors from DB
+#     con = sqlite3.connect('Database/personal_finance_db.db')
+#     cursor = con.cursor()
+
+#     # Query the master table to check if the vendor table as already been created
+#     res = cursor.execute("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'Vendors';")
+#     master_table = res.fetchone()
+
+#     # check each returned table to see if Vendors is already included
+#     if master_table is not None and 'Vendors' in master_table:
+#         # need to add condition if vendor isn't found (try/except)?
+#         res = cursor.execute("SELECT * FROM Transactions;")
+#         transactions = res.fetchall()
+#         con.close()
+#         return transactions
+#     con.close()
+#     return "Transactions table does not exist"
+
+def query_transactions(date_min=None, date_max=None):
+    # Extract transactions
+    # Optional Parameters to specify date range
     con = sqlite3.connect('Database/personal_finance_db.db')
     cursor = con.cursor()
-
-    # Query the master table to check if the vendor table as already been created
-    res = cursor.execute("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'Vendors';")
-    master_table = res.fetchone()
-
-    # check each returned table to see if Vendors is already included
-    if master_table is not None and 'Vendors' in master_table:
-        # need to add condition if vendor isn't found (try/except)?
-        res = cursor.execute("SELECT * FROM Transactions;")
-        transactions = res.fetchall()
-        con.close()
-        return transactions
+    sql_query = """
+                SELECT `transaction_date`, `description`, `amount`
+                FROM Transactions 
+                WHERE transaction_date 
+                BETWEEN ? AND ?
+                """
+    res = cursor.execute(
+                        sql_query, (date_min, date_max)
+                        )
+    transactions = res.fetchall()
     con.close()
-    return "Transactions table does not exist"
-
-
+    return transactions
 
 
 

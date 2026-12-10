@@ -9,7 +9,7 @@ import datetime as dt
 
 
 
-
+# I should just create a table to store user's cards
 # Function to determine correction position for entry into the DB and perform lookup in Trie for transaction naming
 # Function returns a list of correctly positioned transactions ready for entry into the DB
 def parse_transactions(transactions):
