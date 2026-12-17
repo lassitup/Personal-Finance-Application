@@ -3,10 +3,13 @@ import vendor_trie as vt
 import Database.database_manage as dbm
 import helper_functions as hf
 
+
 def initiate_database():
 # TODO: Add function to establish the database
     dbm.create_new_vendor_table()
     dbm.create_new_transaction_table()
+    dbm.create_vendor_type_table()
+    dbm.populate_vendor_type_table()
 
 
 
@@ -23,7 +26,7 @@ def import_transactions():
         # The resulting dataframe will have the attribute names of the database fields
 
 
-    transaction_table_fields = ["transaction_date", 
+    transaction_table_fields = ["transactionDate", 
                                 "description", 
                                 "amount"]
 
@@ -39,6 +42,8 @@ def import_transactions():
 
     print(transaction_df.head(), "\n")
 
+   
+
     # Holds positions of the columns containing the DB table fields needed
     index_selection = []
     for field in transaction_table_fields:
@@ -49,28 +54,65 @@ def import_transactions():
     # Create a new DF to hold only needed columns in order of DB fields
     transaction_df_updated = transaction_df.iloc[:, index_selection]
 
-    # Update DF's column names to be consistent with DB table (clarity)
+    # Update DF's column names to be consistent with DB table so we can join dfs
     transaction_df_updated.columns = transaction_table_fields
 
-    transaction_df_updated["transaction_date"] = transaction_df_updated["transaction_date"].apply(hf.convert_date)
+    # Covert all descriptions to lowercase for consistency and input into database
+    transaction_df_updated["description"] =  transaction_df_updated["description"].str.lower().str.strip()
+
+    transaction_df_updated["transactionDate"] = transaction_df_updated["transactionDate"].apply(hf.convert_date)
     print(transaction_df_updated)
 
     # Obtain the min and max date of in the transaction file DF
-    max_date = transaction_df_updated["transaction_date"].max()
-    min_date = transaction_df_updated["transaction_date"].min()
+    max_date = transaction_df_updated["transactionDate"].max()
+    min_date = transaction_df_updated["transactionDate"].min()
 
     db_transactions = pd.DataFrame(dbm.query_transactions(min_date, max_date),
-                                   columns=["transaction_date", "description", "amount"] )
+                                   columns=["transactionDate", "description", "amount", "count", "vendorID"] )
+
+    print(db_transactions)
+    # Mark transactions indicating if they are from database (prev loaded) or a new transaction before combining dfs
+    
+
+    # Convert DB tranx dates to Datetime object for appropriate comparisons of duplicates
+    db_transactions["transactionDate"] = db_transactions["transactionDate"].apply(hf.convert_db_dates)
+    
+    db_transactions["source"] = "Database"
+    transaction_df_updated["source"] = "Input File"
+
+    # Database transactions are already loaded - this flags to not include in the insert
+    db_transactions["to_load"] = False
+    transaction_df_updated["to_load"] = True
+    transaction_df_updated["count"] = 0
+    transaction_df_updated["vendorID"] = transaction_df_updated["description"].apply(hf.get_vendor_id)
 
     
     new_and_prior_tranx_df = pd.concat([transaction_df_updated, db_transactions]).reset_index(drop=True)
 
+
+    # Identify Potentially Duplicate Transactions 
+    new_and_prior_tranx_df['duplicate'] = new_and_prior_tranx_df.duplicated(
+        subset=["transactionDate", "description", "amount"], 
+        keep='first'
+        )
+
+
     print(new_and_prior_tranx_df)
+
+
+
+    # new_and_prior_tranx_df["to_load"] = new_and_prior_tranx_df.apply(hf.check_duplicates, axis=1)
+
+    # print(new_and_prior_tranx_df)
+    hf.check_duplicates(new_and_prior_tranx_df) 
+
+
+
+
 
     # Query transaction table for date range of input transactions
 
     # Identify duplicate transactions - Occurs after Database query and merge of data
-    # transaction_df['duplicate'] = transaction_df.duplicated(keep='first')
 
     # Query Transaction Table on the card number
 

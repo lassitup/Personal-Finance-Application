@@ -10,23 +10,25 @@ def create_new_vendor_table():
     cursor = con.cursor()
     
     # if the table isn't already in the DB, create it
-    # PRobably should auto_increment these primary keys
+    # SQLite automatically auto increments primary key when not provided in insert
+    # Create main vendor table
     cursor.execute("""
                 CREATE TABLE IF NOT EXISTS Vendors 
-                (vendor_id INTEGER PRIMARY KEY AUTOINCREMENT,
-                 vendor_name TEXT,
-                 type TEXT,
-                 UNIQUE(vendor_name));""") 
+                    (vendorID INTEGER PRIMARY KEY AUTOINCREMENT,
+                    vendorName TEXT,
+                    typeID INTEGER,
+                    FOREIGN KEY (typeID) References vendorType(typeID),
+                    UNIQUE(vendorName));""") 
 
-    
+     # Create vendor alias table
     cursor.execute("""
                 CREATE TABLE IF NOT EXISTS Vendor_Alias 
-                (alias_id INTEGER PRIMARY KEY AUTOINCREMENT,
-                 vendor_alias TEXT,
-                 vendor_id INTEGER,
-                 FOREIGN KEY (vendor_id) REFERENCES Vendors(vendor_id),
-                 UNIQUE(vendor_alias));    
-                 """) 
+                    (aliasID INTEGER PRIMARY KEY AUTOINCREMENT,
+                    vendorAlias TEXT,
+                    vendorID INTEGER,
+                    FOREIGN KEY (vendorID) REFERENCES Vendors(vendorID),
+                    UNIQUE(vendorAlias));    
+                """) 
     con.close()
 
 
@@ -50,7 +52,59 @@ def create_new_transaction_table():
                     FOREIGN KEY (vendorID) REFERENCES Vendors(vendorID),
                     UNIQUE(transaction_date, description, amount, count));""") 
     con.close()
-    
+
+def create_vendor_type_table():
+    # Change to absolute path instead of relative path
+    con = sqlite3.connect('Database/personal_finance_db.db')
+    cursor = con.cursor()
+
+    # if the table isn't already in the DB, create it
+    cursor.execute("""CREATE TABLE IF NOT EXISTS vendorType 
+                (typeID INTEGER PRIMARY KEY, 
+                    description TEXT);""") 
+    con.close()
+
+
+# -------------------------- Table Populate Functions ------------------------------------
+
+# Function to provide initial vendor types - user can choose from these or add new types for personalization
+def populate_vendor_type_table():
+    con = sqlite3.connect('Database/personal_finance_db.db')
+    cursor = con.cursor()
+
+    # if the table isn't already in the DB, create it
+    cursor.execute("""INSERT INTO vendorType (description)
+                    VALUES
+                        ("Restaurant"),
+                        ("Grocery"),
+                        ("Gas and Convenience"),
+                        ("Retail"),
+                        ("Clothing"),
+                        ("Education"),
+                        ("Software Subscription"),
+                        ("Online Retail"),
+                        ("Internet"),
+                        ("Mortgage"),
+                        ("Utilities"),
+                        ("Streaming Subscription"),
+                        ("Pharmacy"),
+                        ("Home Improvement"),
+                        ("Gifts"),
+                        ("Travel"),
+                        ("Vacation"),
+                        ("Subscription"),
+                        ("Other");""") 
+    con.close()
+
+
+
+
+
+
+
+
+
+
 
 
 # -------------------------- Data Query Functions ------------------------------------
@@ -86,7 +140,7 @@ def get_vendor_aliases():
 
     # check each returned table to see if Vendors is already included
     if master_table is not None and 'Vendor_Alias' in master_table:
-        res = cursor.execute("SELECT vendor_alias, vendor_id FROM Vendor_Alias")
+        res = cursor.execute("SELECT vendorAlias, vendorID FROM Vendor_Alias")
         vendor_aliases = res.fetchall()
         con.close()
         alias_map = {alias[0]: alias[1] for alias in vendor_aliases}
@@ -130,7 +184,7 @@ def get_vendor(vendor_name):
     # check each returned table to see if Vendors is already included
     if master_table is not None and 'Vendors' in master_table:
         # need to add condition if vendor isn't found (try/except)?
-        res = cursor.execute("SELECT * FROM Vendors WHERE vendor_name=?;", (vendor_name,))
+        res = cursor.execute("SELECT * FROM Vendors WHERE vendorName=?;", (vendor_name,))
         vendor = res.fetchall()
         con.close()
         return vendor
@@ -163,7 +217,7 @@ def query_transactions(date_min=None, date_max=None):
     con = sqlite3.connect('Database/personal_finance_db.db')
     cursor = con.cursor()
     sql_query = """
-                SELECT `transaction_date`, `description`, `amount`
+                SELECT `transaction_date`, `description`, `amount`, `count`, `vendorID`
                 FROM Transactions 
                 WHERE transaction_date 
                 BETWEEN ? AND ?
@@ -223,7 +277,7 @@ def insert_transactions_from_file(transaction_list, vendor_trie, vendor_aliases)
         # After we've identified the appropriate vendor, load the transaction the the DB
         try:
             # In order to use default values, we have to specify the columns we're inserting into in SQL
-            cursor.execute("INSERT INTO Transactions (card_issuer, transaction_date, description, amount, vendor_id) VALUES(?, ?, ?, ?, ?);", (tranx[0], tranx[1], tranx[2], tranx[3], vendor_id))
+            cursor.execute("INSERT INTO Transactions (cardIssuer, transactionDate, description, amount, vendorID) VALUES(?, ?, ?, ?, ?);", (tranx[0], tranx[1], tranx[2], tranx[3], vendor_id))
         except sqlite3.Error as er:
             # Check for specific SQL error code for the unique constraint being violated
             if er.sqlite_errorcode == 2067:
@@ -273,7 +327,7 @@ def insert_vendor(vendor, type, con=None):
     # check each returned table to see if Vendors is already included
     if master_table is not None and 'Vendors' in master_table:
         try:
-            cursor.execute("INSERT INTO Vendors (vendor_name, type) VALUES (?, ?);", (vendor, type))
+            cursor.execute("INSERT INTO Vendors (vendorName, type) VALUES (?, ?);", (vendor, type))
         except sqlite3.Error as er:
             # Check for specific SQL error code for the unique constraint being violated
             if er.sqlite_errorcode == 2067:
@@ -304,7 +358,7 @@ def insert_vendor_alias(alias, vendor_id, con=None):
     # check each returned table to see if Vendors is already included
     if master_table is not None and 'Vendor_Alias' in master_table:
         try:
-            cursor.execute("INSERT INTO Vendor_Alias (vendor_alias, vendor_id) VALUES (?, ?);", (alias, vendor_id))
+            cursor.execute("INSERT INTO Vendor_Alias (vendorAlias, vendorID) VALUES (?, ?);", (alias, vendor_id))
         except sqlite3.Error as er:
             # Check for specific SQL error code for the unique constraint being violated
             if er.sqlite_errorcode == 2067:
