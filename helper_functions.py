@@ -71,11 +71,21 @@ def get_card_details():
     all_cards = pd.DataFrame(dbm.get_cards(), columns=["Card ID", "Card Number", "Card Issuer"])
     print(all_cards)
     # TODO Add input validation
-    selection = int(input("Select Card ID Related to Transactions: "))
+    selection_orig = input("Select Card ID Related to Transactions or N for new card: ").lower().strip()
+    try:
+        selection = int(selection_orig)
+    except ValueError:
+        selection = selection_orig
 
-
+    if selection == "n":
+        card_name = input("Provide Card Name: ").lower().strip()
+        card_number = input("Provide Card Number (Last 4 Digits): ").lower().strip()
+        dbm.insert_card(card_name, card_number)
+        all_cards = pd.DataFrame(dbm.get_cards(), columns=["Card ID", "Card Number", "Card Issuer"])
+        card_ID = all_cards.loc[(all_cards["Card Number"] == card_number) & (all_cards["Card Issuer"] == card_name), "Card ID"].item()
+    else:
+        card_ID = all_cards.loc[all_cards["Card ID"] == selection, "Card ID"].item()
     
-    card_ID = all_cards.loc[all_cards["Card ID"] == selection, "Card ID"].item()
     return card_ID
 
 

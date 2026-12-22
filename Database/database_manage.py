@@ -43,7 +43,8 @@ def create_card_table():
     cursor.execute("""CREATE TABLE IF NOT EXISTS Cards 
                 (cardID INTEGER PRIMARY KEY, 
                     cardName TEXT,
-                    cardNumber TEXT);""")  # Don't want to exclude leading 0s
+                    cardNumber TEXT,
+                    UNIQUE (cardName, cardNumber));""")  # Don't want to exclude leading 0s
     con.close()
 
 
@@ -64,7 +65,7 @@ def create_new_transaction_table():
                     vendorID INTEGER,
                     FOREIGN KEY (cardID) REFERENCES Cards(cardID),
                     FOREIGN KEY (vendorID) REFERENCES Vendors(vendorID),
-                    UNIQUE(transaction_date, description, amount, count));""") 
+                    UNIQUE(transactionDate, description, amount, count));""") 
     con.close()
 
 def create_vendor_type_table():
@@ -415,3 +416,26 @@ def insert_transactions(transaction_df):
     df_to_insert = transaction_df[["cardID", "transactionDate", "description", "amount", "count", "vendorID"]]
     df_to_insert.to_sql(name="Transactions", con=db_con, if_exists="append", index=False)
     print(df_to_insert)
+
+def insert_card(card_name, card_number):
+    db_con = sqlite3.connect('Database/personal_finance_db.db')
+
+    cursor = db_con.cursor()
+    # Query the master table to ensure vendor table exists
+    res = cursor.execute("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'Cards';")
+    master_table = res.fetchone()
+
+    # check each returned table to see if Vendors is already included
+    if master_table is not None and 'Cards' in master_table:
+        try:
+            cursor.execute("INSERT INTO Cards (cardName, cardNumber) VALUES (?, ?);", (card_name, card_number))
+        except sqlite3.Error as er:
+            # Check for specific SQL error code for the unique constraint being violated
+            if er.sqlite_errorcode == 2067:
+                print("Card already exists in the database")
+            else:
+                # Need to determine how to gracefully hanndled the errors
+                print("Database Load Error Encountered")
+
+    db_con.commit()
+    db_con.close()
