@@ -2,6 +2,7 @@
 import datetime as dt
 import Database.database_manage as dbm
 import vendor_trie as vt
+import pandas as pd
 
 
 def convert_date(date):
@@ -34,28 +35,6 @@ def convert_db_dates(db_date):
     return dt.date(year,month,day)
 
 
-
-# def check_duplicates(df_transaction):
-#      # Check if the transaction is a duplicate, if it is, was it from the database?
-#      # If so, return 
-#      # If it's a new tranx, if it's a valid *true* duplicate expense, 
-#      # query the database for the highest count of the tranx - incremenet and add to df record
-#     """
-#         if the tranx is from the db and has a count, we can ignore - it's already been reviewed
-#         Only the new transactions need to be reviewed and sourced from the iput file
-#     """
-#     # Think through situations where there are multiple of the same transx in a df but all are new - none previously in the DB
-#     # That will impact our counts because we would need to pull the most recent count from the DF instead of the DB
-#     # load these separately? 
-#     print(df_transaction)
-#     # Transaction already in database
-#     if df_transaction["source"] == "Database":
-#             return False
-#     decision = input("(D)uplicate or (V)alid Transaction: ").lower().strip()
-#     # TODO implement validation
-
-#     if decision == "d":
-#         return False
     
 def check_duplicates(transaction_df):  
         
@@ -78,16 +57,26 @@ def check_duplicates(transaction_df):
                 # Also database sourced transactions are skipped - to determination needed
                 if not group["duplicate"].iloc[tranx] or group["source"].iloc[tranx] == "Database":
                     continue
-                print(group.iloc[tranx])
                 selection = input(f"(D)uplicate or (V)alid Transaction for transaction {tranx + 1}: ").lower()
                 if selection == "d":
                     transaction_df.loc[group.index[tranx], ["to_load"]] = False
                 else:
                     # Find max count in sub-DF
                     max_count += 1
-                    print(group)
                     transaction_df.loc[group.index[tranx], ["count"]] = max_count
-    print(transaction_df)
+    
+    return transaction_df
+
+def get_card_details():
+    all_cards = pd.DataFrame(dbm.get_cards(), columns=["Card ID", "Card Number", "Card Issuer"])
+    print(all_cards)
+    # TODO Add input validation
+    selection = int(input("Select Card ID Related to Transactions: "))
+
+
+    
+    card_ID = all_cards.loc[all_cards["Card ID"] == selection, "Card ID"].item()
+    return card_ID
 
 
 
@@ -100,6 +89,8 @@ def get_vendor_id(vendor_name):
     
     # Extract know vendor aliases from the database
     vendor_aliases = dbm.get_vendor_aliases()
+    vendor_types = dbm.get_vendor_types() 
+    print(vendor_types)
     vendorTrie = vt.VendorTrie()
     vendorTrie.populate_trie_from_db("vendors")
 
@@ -111,14 +102,25 @@ def get_vendor_id(vendor_name):
 
         is_word, vendor_id, vendor_type = vendorTrie.search(provided_name)
 
+        print(is_word)  
         if not is_word:
             # enter both vendor and alias into the database
             vendor_type = input("Provide A Vendor Category: ").lower().strip()
             # TODO add check here similar to vendor name - add a new trie and allow user to select or add new
 
+            #Check vendorTypes to see if type is already in the DB
+            if vendor_type not in vendor_types:
+                dbm.insert_vendor_type(vendor_type)
+                # TODO - add vendor type to the Trie so it is available for selection going forward
+                # Update Vendortap Mapping mapping
+                vendor_types = dbm.get_vendor_types() 
+                typeID = vendor_types[vendor_type]
+
+
             # Insert the new vendor into the vendor table 
-            dbm.insert_vendor(provided_name, vendor_type)
+            dbm.insert_vendor(provided_name, typeID)
             vendor_details = dbm.get_vendor(provided_name)
+            print(vendor_details)
             vendor_id = vendor_details[0][0]
             # vendorTrie.insert(vendor_name, vendor_type, vendor_id)
 
@@ -132,3 +134,4 @@ def get_vendor_id(vendor_name):
         vendor_id = vendor_aliases[vendor_name.lower().strip()]
 
     return vendor_id
+

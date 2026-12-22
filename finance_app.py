@@ -7,6 +7,7 @@ import helper_functions as hf
 def initiate_database():
 # TODO: Add function to establish the database
     dbm.create_new_vendor_table()
+    dbm.create_card_table()
     dbm.create_new_transaction_table()
     dbm.create_vendor_type_table()
     dbm.populate_vendor_type_table()
@@ -20,6 +21,9 @@ def initiate_database():
 def import_transactions():
 
     transaction_df = pd.read_csv("transactions/test_amex_duplicates.csv")
+
+    card_ID = hf.get_card_details()
+    print(card_ID)
 
     # Allow user to determine the columns that match the transaction table
         # Display the Dataframe and the user selects the columns - 
@@ -40,9 +44,8 @@ def import_transactions():
 
     transaction_df.rename(columns=updated_columns, inplace=True)
 
-    print(transaction_df.head(), "\n")
 
-   
+    print(transaction_df)
 
     # Holds positions of the columns containing the DB table fields needed
     index_selection = []
@@ -104,7 +107,18 @@ def import_transactions():
     # new_and_prior_tranx_df["to_load"] = new_and_prior_tranx_df.apply(hf.check_duplicates, axis=1)
 
     # print(new_and_prior_tranx_df)
-    hf.check_duplicates(new_and_prior_tranx_df) 
+    validated_transactions = hf.check_duplicates(new_and_prior_tranx_df) 
+
+    print(validated_transactions)
+
+    # Exclude all true duplicate transactions and previously loaded Database Transactions
+    transactions_to_insert = validated_transactions[validated_transactions["to_load"] == True]
+
+    # Add the column identifying the associated card
+    transactions_to_insert.insert(loc=0, column="cardID", value=card_ID)
+
+    # Insert transactions in the database
+    dbm.insert_transactions(transactions_to_insert)
 
 
 

@@ -1,4 +1,5 @@
 import sqlite3
+import pandas as pd
 # Application needs to create database if one doesn't exist
 
 
@@ -6,6 +7,7 @@ import sqlite3
 # -------------------------- Table Creation Functions ------------------------------------
 
 def create_new_vendor_table():
+    #TODO Change to absolute path instead of relative path
     con = sqlite3.connect('Database/personal_finance_db.db')
     cursor = con.cursor()
     
@@ -32,37 +34,52 @@ def create_new_vendor_table():
     con.close()
 
 
+def create_card_table():
+    #TODO Change to absolute path instead of relative path
+    con = sqlite3.connect('Database/personal_finance_db.db')
+    cursor = con.cursor()
+
+    # if the table isn't already in the DB, create it
+    cursor.execute("""CREATE TABLE IF NOT EXISTS Cards 
+                (cardID INTEGER PRIMARY KEY, 
+                    cardName TEXT,
+                    cardNumber TEXT);""")  # Don't want to exclude leading 0s
+    con.close()
+
 
     # TODO: Will need ability to add in card name and tie to user - will do
 def create_new_transaction_table():
-    # Change to absolute path instead of relative path
+    #TODO Change to absolute path instead of relative path
     con = sqlite3.connect('Database/personal_finance_db.db')
     cursor = con.cursor()
 
     # if the table isn't already in the DB, create it
     cursor.execute("""CREATE TABLE IF NOT EXISTS Transactions 
                 (id INTEGER PRIMARY KEY, 
-                    cardIssuer TEXT,
-                    cardNumber TEXT,
-                    transaction_date TEXT,
+                    cardID INT,
+                    transactionDate TEXT,
                     description TEXT, 
                     amount REAL,
                     count INTEGER DEFAULT 0,
                     vendorID INTEGER,
+                    FOREIGN KEY (cardID) REFERENCES Cards(cardID),
                     FOREIGN KEY (vendorID) REFERENCES Vendors(vendorID),
                     UNIQUE(transaction_date, description, amount, count));""") 
     con.close()
 
 def create_vendor_type_table():
-    # Change to absolute path instead of relative path
+    #TODO Change to absolute path instead of relative path
     con = sqlite3.connect('Database/personal_finance_db.db')
     cursor = con.cursor()
 
     # if the table isn't already in the DB, create it
-    cursor.execute("""CREATE TABLE IF NOT EXISTS vendorType 
+    cursor.execute("""CREATE TABLE IF NOT EXISTS VendorType 
                 (typeID INTEGER PRIMARY KEY, 
                     description TEXT);""") 
     con.close()
+
+
+
 
 
 # -------------------------- Table Populate Functions ------------------------------------
@@ -95,13 +112,6 @@ def populate_vendor_type_table():
                         ("Subscription"),
                         ("Other");""") 
     con.close()
-
-
-
-
-
-
-
 
 
 
@@ -151,7 +161,7 @@ def get_vendor_aliases():
 
 
 def get_vendor_types():
-    """ Returns a lsit of tuples of all known   from DB """
+    """ Returns a lsit of tuples of all known vendors types from DB """
     # TODO: need to clean this up to remove duplicates (can use a set)
 
     # extract all vendors from DB
@@ -164,10 +174,13 @@ def get_vendor_types():
 
     # check each returned table to see if Vendors is already included
     if master_table is not None and 'Vendors' in master_table:
-        res = cursor.execute("SELECT type FROM Vendors")
-        vendors = res.fetchall()
+        res = cursor.execute("SELECT * FROM vendorType")
+        vendorTypes = res.fetchall()
+        print(vendorTypes)
+        type_map = {type[1]: type[0] for type in vendorTypes}
         con.close()
-        return vendors
+        return type_map
+    
     con.close()
     return "Vendor table does not exist"
 
@@ -192,24 +205,6 @@ def get_vendor(vendor_name):
     return "Vendor table does not exist"
 
 
-# def get_transactions():
-#     # extract all vendors from DB
-#     con = sqlite3.connect('Database/personal_finance_db.db')
-#     cursor = con.cursor()
-
-#     # Query the master table to check if the vendor table as already been created
-#     res = cursor.execute("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'Vendors';")
-#     master_table = res.fetchone()
-
-#     # check each returned table to see if Vendors is already included
-#     if master_table is not None and 'Vendors' in master_table:
-#         # need to add condition if vendor isn't found (try/except)?
-#         res = cursor.execute("SELECT * FROM Transactions;")
-#         transactions = res.fetchall()
-#         con.close()
-#         return transactions
-#     con.close()
-#     return "Transactions table does not exist"
 
 def query_transactions(date_min=None, date_max=None):
     # Extract transactions
@@ -217,9 +212,9 @@ def query_transactions(date_min=None, date_max=None):
     con = sqlite3.connect('Database/personal_finance_db.db')
     cursor = con.cursor()
     sql_query = """
-                SELECT `transaction_date`, `description`, `amount`, `count`, `vendorID`
+                SELECT `transactionDate`, `description`, `amount`, `count`, `vendorID`
                 FROM Transactions 
-                WHERE transaction_date 
+                WHERE transactionDate 
                 BETWEEN ? AND ?
                 """
     res = cursor.execute(
@@ -229,11 +224,27 @@ def query_transactions(date_min=None, date_max=None):
     con.close()
     return transactions
 
+def get_cards():
+    # Extract all card details
+
+    con = sqlite3.connect('Database/personal_finance_db.db')
+    cursor = con.cursor()
+
+    res = cursor.execute(
+                        """
+                            SELECT *
+                            FROM Cards
+                        """
+                        )
+    cards = res.fetchall()
+    con.close()
+    return cards
+
 
 
 # -------------------------- Data Insert Functions ------------------------------------
 
-def insert_transactions_from_file(transaction_list, vendor_trie, vendor_aliases):
+# def insert_transactions_from_file(transaction_list, vendor_trie, vendor_aliases):
     """ 
     function handles entering transactions, vendors and vendor aliases
 
@@ -312,7 +323,7 @@ def insert_transactions_from_file(transaction_list, vendor_trie, vendor_aliases)
     
 
 
-def insert_vendor(vendor, type, con=None):
+def insert_vendor(vendor, typeID, con=None):
     # enter new vendor into DB
     # if we are already provided a DB connection, use the provided connection
     db_con = con
@@ -327,7 +338,7 @@ def insert_vendor(vendor, type, con=None):
     # check each returned table to see if Vendors is already included
     if master_table is not None and 'Vendors' in master_table:
         try:
-            cursor.execute("INSERT INTO Vendors (vendorName, type) VALUES (?, ?);", (vendor, type))
+            cursor.execute("INSERT INTO Vendors (vendorName, typeID) VALUES (?, ?);", (vendor, typeID))
         except sqlite3.Error as er:
             # Check for specific SQL error code for the unique constraint being violated
             if er.sqlite_errorcode == 2067:
@@ -355,6 +366,7 @@ def insert_vendor_alias(alias, vendor_id, con=None):
     res = cursor.execute("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'Vendor_Alias';")
     master_table = res.fetchone()
 
+    # Should be able to use SQL iF EXISTS
     # check each returned table to see if Vendors is already included
     if master_table is not None and 'Vendor_Alias' in master_table:
         try:
@@ -373,6 +385,33 @@ def insert_vendor_alias(alias, vendor_id, con=None):
         db_con.close()
 
 
+def insert_vendor_type(typeDescription):
+    # enter new vendor into DB
+    db_con = sqlite3.connect('Database/personal_finance_db.db')
 
+    cursor = db_con.cursor()
+    # Query the master table to ensure vendor table exists
+    res = cursor.execute("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'VendorType';")
+    master_table = res.fetchone()
 
-# All Transactions will be in one table - bank, CC all - need to ensure all fields are all encompassing
+    # check each returned table to see if Vendors is already included
+    if master_table is not None and 'VendorType' in master_table:
+        try:
+            cursor.execute("INSERT INTO VendorType (description) VALUES (?);", (typeDescription,))
+        except sqlite3.Error as er:
+            # Check for specific SQL error code for the unique constraint being violated
+            if er.sqlite_errorcode == 2067:
+                print("Category already exists in the database")
+            else:
+                # Need to determine how to gracefully hanndled the errors
+                print("Database Load Error Encountered")
+
+    db_con.commit()
+    db_con.close()
+
+def insert_transactions(transaction_df):
+    db_con = sqlite3.connect('Database/personal_finance_db.db')
+    # Change transaction table to point to aliasID for description instead 
+    df_to_insert = transaction_df[["cardID", "transactionDate", "description", "amount", "count", "vendorID"]]
+    df_to_insert.to_sql(name="Transactions", con=db_con, if_exists="append", index=False)
+    print(df_to_insert)
