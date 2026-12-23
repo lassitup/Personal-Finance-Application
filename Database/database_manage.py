@@ -59,13 +59,14 @@ def create_new_transaction_table():
                 (id INTEGER PRIMARY KEY, 
                     cardID INT,
                     transactionDate TEXT,
-                    description TEXT, 
+                    aliasID INTEGER, 
                     amount REAL,
                     count INTEGER DEFAULT 0,
                     vendorID INTEGER,
                     FOREIGN KEY (cardID) REFERENCES Cards(cardID),
                     FOREIGN KEY (vendorID) REFERENCES Vendors(vendorID),
-                    UNIQUE(transactionDate, description, amount, count));""") 
+                    FOREIGN KEY (aliasID) REFERENCES Vendor_Alias(aliasID)
+                    UNIQUE(transactionDate, aliasID, amount, count));""") 
     con.close()
 
 def create_vendor_type_table():
@@ -213,7 +214,7 @@ def query_transactions(date_min=None, date_max=None):
     con = sqlite3.connect('Database/personal_finance_db.db')
     cursor = con.cursor()
     sql_query = """
-                SELECT `transactionDate`, `description`, `amount`, `count`, `vendorID`
+                SELECT `transactionDate`, `aliasID`, `amount`, `count`, `vendorID`
                 FROM Transactions 
                 WHERE transactionDate 
                 BETWEEN ? AND ?
@@ -240,6 +241,21 @@ def get_cards():
     cards = res.fetchall()
     con.close()
     return cards
+
+def get_alias_id(description):
+    con = sqlite3.connect('Database/personal_finance_db.db')
+    cursor = con.cursor()
+
+    res = cursor.execute(
+                        """
+                            SELECT aliasID
+                            FROM Vendor_Alias
+                            WHERE vendorAlias = ?;
+                        """, (description,)
+                        )
+    aliasID = res.fetchone()
+    con.close()
+    return aliasID[0]
 
 
 
@@ -411,9 +427,10 @@ def insert_vendor_type(typeDescription):
     db_con.close()
 
 def insert_transactions(transaction_df):
+    print(transaction_df)
     db_con = sqlite3.connect('Database/personal_finance_db.db')
     # Change transaction table to point to aliasID for description instead 
-    df_to_insert = transaction_df[["cardID", "transactionDate", "description", "amount", "count", "vendorID"]]
+    df_to_insert = transaction_df[["cardID", "transactionDate", "aliasID", "amount", "count", "vendorID"]]
     df_to_insert.to_sql(name="Transactions", con=db_con, if_exists="append", index=False)
     print(df_to_insert)
 

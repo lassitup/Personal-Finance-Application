@@ -40,7 +40,7 @@ def check_duplicates(transaction_df):
         
 
     # Group transactions where the date, amount and description are the same - allow user to view all identical transactions for duplicates
-    grouped_df = transaction_df.groupby(by=["transactionDate", "description", "amount"])
+    grouped_df = transaction_df.groupby(by=["transactionDate", "aliasID", "amount"])
     
     for name, group in grouped_df:
         # Max count currently included in the group
@@ -81,8 +81,9 @@ def get_card_details():
         card_name = input("Provide Card Name: ").lower().strip()
         card_number = input("Provide Card Number (Last 4 Digits): ").lower().strip()
         dbm.insert_card(card_name, card_number)
-        all_cards = pd.DataFrame(dbm.get_cards(), columns=["Card ID", "Card Number", "Card Issuer"])
+        all_cards = pd.DataFrame(dbm.get_cards(), columns=["Card ID", "Card Issuer", "Card Number"])
         card_ID = all_cards.loc[(all_cards["Card Number"] == card_number) & (all_cards["Card Issuer"] == card_name), "Card ID"].item()
+        print(card_ID)
     else:
         card_ID = all_cards.loc[all_cards["Card ID"] == selection, "Card ID"].item()
     

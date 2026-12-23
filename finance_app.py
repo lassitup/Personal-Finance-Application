@@ -71,7 +71,7 @@ def import_transactions():
     min_date = transaction_df_updated["transactionDate"].min()
 
     db_transactions = pd.DataFrame(dbm.query_transactions(min_date, max_date),
-                                   columns=["transactionDate", "description", "amount", "count", "vendorID"] )
+                                   columns=["transactionDate", "aliasID", "amount", "count", "vendorID"] )
 
     print(db_transactions)
     # Mark transactions indicating if they are from database (prev loaded) or a new transaction before combining dfs
@@ -86,8 +86,14 @@ def import_transactions():
     # Database transactions are already loaded - this flags to not include in the insert
     db_transactions["to_load"] = False
     transaction_df_updated["to_load"] = True
+    # Set initial counts for all transactions within file to 0
     transaction_df_updated["count"] = 0
     transaction_df_updated["vendorID"] = transaction_df_updated["description"].apply(hf.get_vendor_id)
+    transaction_df_updated["aliasID"] = transaction_df_updated["description"].apply(dbm.get_alias_id)
+
+
+    transaction_df_updated = transaction_df_updated.drop(columns="description")
+    print(transaction_df_updated)
 
     
     new_and_prior_tranx_df = pd.concat([transaction_df_updated, db_transactions]).reset_index(drop=True)
@@ -95,7 +101,7 @@ def import_transactions():
 
     # Identify Potentially Duplicate Transactions 
     new_and_prior_tranx_df['duplicate'] = new_and_prior_tranx_df.duplicated(
-        subset=["transactionDate", "description", "amount"], 
+        subset=["transactionDate", "aliasID", "amount"], 
         keep='first'
         )
 
