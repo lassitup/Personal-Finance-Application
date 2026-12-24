@@ -207,7 +207,6 @@ def get_vendor(vendor_name):
     return "Vendor table does not exist"
 
 
-
 def query_transactions(date_min=None, date_max=None):
     # Extract transactions
     # Optional Parameters to specify date range
@@ -225,6 +224,7 @@ def query_transactions(date_min=None, date_max=None):
     transactions = res.fetchall()
     con.close()
     return transactions
+
 
 def get_cards():
     # Extract all card details

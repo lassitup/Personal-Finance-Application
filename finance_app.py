@@ -102,7 +102,7 @@ def import_transactions():
     # Identify Potentially Duplicate Transactions 
     new_and_prior_tranx_df['duplicate'] = new_and_prior_tranx_df.duplicated(
         subset=["transactionDate", "aliasID", "amount"], 
-        keep='first'
+        keep=False
         )
 
 
