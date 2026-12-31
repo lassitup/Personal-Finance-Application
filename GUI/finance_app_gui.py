@@ -1,6 +1,10 @@
 import tkinter as tk
+from tkinter import filedialog
 import data_manage as dm
 import Database.database_manage as dbm
+import helper_functions as hf
+import finance_app as fa
+
 
 class App:
     def __init__(self, root):
@@ -9,7 +13,6 @@ class App:
         width= self.root.winfo_screenwidth()               
         height= self.root.winfo_screenheight()               
         self.root.geometry("%dx%d" % (width, height))
-
 
         self.root.title("Personal Finance Application")
 
@@ -36,11 +39,15 @@ class App:
 
         self.transaction_screen = Transactions(self.parent_frame, self)
 
+        self.import_transactions_screen = Import_Transactions(self.parent_frame, self)
+
         # All of the various screens need to be assigned to the same area of the screen so I can 
         # cycle through the screens and all will occupy the same area of the screen
 
         self.welcome_screen.grid(row=0, column=0, sticky="nsew")
         self.transaction_screen.grid(row=0, column=0, sticky="nsew")
+        self.import_transactions_screen.grid(row=0, column=0, sticky="nsew")
+
 
         self.show_welcome_screen()
 
@@ -50,29 +57,64 @@ class App:
     def show_transaction_screen(self):
         self.transaction_screen.tkraise()
 
+    def show_import_transaction_screen(self):
+        self.import_transactions_screen.tkraise()
 
 
+
+
+# Main Menu
 class Welcome(tk.Frame):
     # The parent needs to be passed in so that the new screen object is affiliated with the parent frame
     def __init__(self, parent, main_app):
-        tk.Frame.__init__(self, parent)
+        super().__init__(parent)
 
         self.main_app = main_app
 
         self.columnconfigure(0, weight=1)
-        self.rowconfigure([0,1], weight=1)
+        self.rowconfigure([0,1,2], weight=1)
 
         self.welcome_lbl = tk.Label(self, text="Welcome to Personal Finance", bg="blue")
         self.welcome_lbl.grid(row=0, column=0, sticky="nsew")
         
-        self.transaction_btn = tk.Button(self, text="See transactions", bg="orange", command=self.main_app.show_transaction_screen)
+        self.transaction_btn = tk.Button(self, text="See Transactions", bg="orange", command=self.main_app.show_transaction_screen)
         self.transaction_btn.grid(row=1, column=0)
+
+        self.import_transaction_btn = tk.Button(self, text="Import Transactions", bg="orange", command=self.main_app.show_import_transaction_screen)
+        self.import_transaction_btn.grid(row=2, column=0)
+
+
+class Import_Transactions(tk.Frame):
+    # The parent needs to be passed in so that the new screen object is affiliated with the parent frame
+    def __init__(self, parent, main_app):
+        super().__init__(parent)
+
+        self.main_app = main_app
+
+        self.columnconfigure(0, weight=1)
+
+        # Pass in application instance to function call to attach transaction file to the app
+        self.import_btn = tk.Button(self, text="Select Transaction File for Upload", command=lambda: self.get_input_file(self.main_app))
+        self.import_btn.grid(row=0, column=0, sticky="nsew")
+        
+        self.menu_btn = tk.Button(self, text="Main Menu", bg="orange", command=self.main_app.show_welcome_screen)
+        self.menu_btn.grid(row=1, column=0, sticky="nsew")
+
+    def get_input_file(self, app):
+        # Attach the tansaction input file as an attribute to the main application
+        app.input_file = filedialog.askopenfilename()
+        fa.import_transactions(app.input_file)
+        # Call Show Transactions Frame
+
+        
+
+
 
 
 class Transactions(tk.Frame):
     # Parent Frame gets passed in
     def __init__(self, parent, main_app):
-        tk.Frame.__init__(self, parent)
+        super().__init__(parent)
 
         self.main_app = main_app
 
@@ -125,9 +167,7 @@ class Transactions(tk.Frame):
 
       
     def query_transactions(self):
-        transactions = dbm.get_transactions() 
-        # self.content_frame.columnconfigure([0,1,2,3,4,5], weight=1)
-        # self.content_frame.columnconfigure(6, weight=0)
+        transactions = dbm.query_transactions("2025-01-01", "2026-12-31") 
 
         # Display the Transactions
         for row_i in range(0, len(transactions)):

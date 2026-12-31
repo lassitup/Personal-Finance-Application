@@ -18,9 +18,11 @@ def initiate_database():
 # Display Main Screen - Eventually will have user login
     # For now - user will have option to select import or view transactions
 
-def import_transactions():
+def import_transactions(file):
 
-    transaction_df = pd.read_csv("transactions/test_amex_duplicates.csv")
+    # transaction_df = pd.read_csv("transactions/test_amex_duplicates.csv")
+    transaction_df = pd.read_csv(file)
+
 
     card_ID = hf.get_card_details()
     print(card_ID)
@@ -93,6 +95,7 @@ def import_transactions():
 
 
     transaction_df_updated = transaction_df_updated.drop(columns="description")
+    
     print(transaction_df_updated)
 
     
@@ -138,5 +141,5 @@ def import_transactions():
 
     # Inpsect and verify whether transaction is a true duplicate or an additional charge
 
-initiate_database()
-import_transactions()
+# initiate_database()
+# import_transactions()

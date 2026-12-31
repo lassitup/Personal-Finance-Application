@@ -35,7 +35,6 @@ def convert_db_dates(db_date):
     return dt.date(year,month,day)
 
 
-    
 def check_duplicates(transaction_df):  
         
 
@@ -67,6 +66,7 @@ def check_duplicates(transaction_df):
     
     return transaction_df
 
+
 def get_card_details():
     all_cards = pd.DataFrame(dbm.get_cards(), columns=["Card ID", "Card Number", "Card Issuer"])
     print(all_cards)
@@ -88,10 +88,6 @@ def get_card_details():
         card_ID = all_cards.loc[all_cards["Card ID"] == selection, "Card ID"].item()
     
     return card_ID
-
-
-
-
 
 
 def get_vendor_id(vendor_name):

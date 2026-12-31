@@ -1,4 +1,4 @@
-from finance_app_gui import App
+from GUI.finance_app_gui import App
 import tkinter as tk
 
 

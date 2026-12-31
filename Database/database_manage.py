@@ -242,6 +242,7 @@ def get_cards():
     con.close()
     return cards
 
+
 def get_alias_id(description):
     con = sqlite3.connect('Database/personal_finance_db.db')
     cursor = con.cursor()
@@ -256,6 +257,8 @@ def get_alias_id(description):
     aliasID = res.fetchone()
     con.close()
     return aliasID[0]
+
+
 
 
 
@@ -338,8 +341,6 @@ def get_alias_id(description):
         con.close()
 
     
-
-
 def insert_vendor(vendor, typeID, con=None):
     # enter new vendor into DB
     # if we are already provided a DB connection, use the provided connection
@@ -368,7 +369,6 @@ def insert_vendor(vendor, typeID, con=None):
     if con is None:
         db_con.commit()
         db_con.close()
-
 
 
 def insert_vendor_alias(alias, vendor_id, con=None):
