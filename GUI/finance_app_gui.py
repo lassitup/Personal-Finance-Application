@@ -105,7 +105,7 @@ class Import_Transactions(tk.Frame):
         app.input_file = filedialog.askopenfilename()
         fa.import_transactions(app.input_file)
         # Call Show Transactions Frame
-
+        self.main_app.show_transaction_screen()
         
 
 

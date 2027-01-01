@@ -72,11 +72,19 @@ def get_card_details():
     print(all_cards)
     # TODO Add input validation
     selection_orig = input("Select Card ID Related to Transactions or N for new card: ").lower().strip()
+   
+
     try:
         selection = int(selection_orig)
+        # Keep prompting user for valid card selection - encompassing try should catch all attempts
+        while not all_cards["Card ID"].isin([selection]).any():
+            selection_orig = input("Select Card ID Related to Transactions or N for new card: ").lower().strip()
+            selection = int(selection_orig)
+
     except ValueError:
         selection = selection_orig
 
+    # within While loop - prompt user to select a valid choice?
     if selection == "n":
         card_name = input("Provide Card Name: ").lower().strip()
         card_number = input("Provide Card Number (Last 4 Digits): ").lower().strip()
@@ -84,6 +92,8 @@ def get_card_details():
         all_cards = pd.DataFrame(dbm.get_cards(), columns=["Card ID", "Card Issuer", "Card Number"])
         card_ID = all_cards.loc[(all_cards["Card Number"] == card_number) & (all_cards["Card Issuer"] == card_name), "Card ID"].item()
         print(card_ID)
+    #elif selection == "r":
+        # return to the main meno
     else:
         card_ID = all_cards.loc[all_cards["Card ID"] == selection, "Card ID"].item()
     
